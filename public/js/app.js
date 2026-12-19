@@ -4,7 +4,6 @@ import { createBaseplateCanvas } from './canvas.js';
 const loginOverlay = document.getElementById('login-overlay');
 const loginForm = document.getElementById('login-form');
 const nameInput = document.getElementById('login-name');
-const serverInput = document.getElementById('login-server');
 
 const hudName = document.getElementById('hud-name');
 const hudLevel = document.getElementById('hud-level');
@@ -33,8 +32,6 @@ const DEFAULT_WS_URL =
   (location.hostname === 'localhost' || location.hostname === '127.0.0.1'
     ? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`
     : 'wss://stein-baseplate.onrender.com');
-
-serverInput.value = DEFAULT_WS_URL;
 
 let transport = null;
 let catalog = null;
@@ -202,7 +199,6 @@ chatForm.addEventListener('submit', (e) => {
 loginForm.addEventListener('submit', (e) => {
   e.preventDefault();
   const name = nameInput.value.trim() || 'Player';
-  const wsUrl = serverInput.value.trim();
   loginOverlay.classList.add('hidden');
-  connect(name, wsUrl);
+  connect(name, DEFAULT_WS_URL);
 });
