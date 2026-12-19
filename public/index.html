@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>2D MMORPG Baseplate</title>
-  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./styles.css?v=3" />
 </head>
 <body>
   <div id="login-overlay" class="overlay">
-    <form id="login-form" class="login-card">
+    <form id="login-form" class="login-card" onsubmit="return false;">
       <h1>2D MMORPG Baseplate</h1>
       <p>Theme-agnostic stein.world-style starter: 2D camera-follow canvas, portals, NPCs, combat, inventory, and WebSocket sync.</p>
       <label>
@@ -67,6 +67,6 @@
   <!-- Bottom-Center Skill Hotbar -->
   <div id="hotbar" class="hud-panel hotbar"></div>
 
-  <script type="module" src="./js/app.js"></script>
+  <script type="module" src="./js/app.js?v=3"></script>
 </body>
 </html>
