@@ -1,0 +1,13 @@
+{
+  "name": "stein-baseplate-server",
+  "version": "1.0.0",
+  "description": "Theme-agnostic 2D MMORPG baseplate server",
+  "main": "index.js",
+  "type": "module",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}

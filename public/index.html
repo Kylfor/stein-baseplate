@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>2D MMORPG Baseplate</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="login-overlay" class="overlay">
+    <form id="login-form" class="login-card">
+      <h1>2D MMORPG Baseplate</h1>
+      <p>Theme-agnostic stein.world-style starter: 2D camera-follow canvas, portals, NPCs, combat, inventory, and WebSocket sync.</p>
+      <label>
+        <span>Player Name</span>
+        <input id="login-name" type="text" maxlength="18" placeholder="Player" required />
+      </label>
+      <label>
+        <span>WebSocket Server URL (optional)</span>
+        <input id="login-server" type="text" placeholder="Leave blank for Local Mode" />
+      </label>
+      <button type="submit">Enter World</button>
+    </form>
+  </div>
+
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Top-Left Player Frame -->
+  <div class="hud-panel player-frame">
+    <div class="pf-head">
+      <strong id="hud-name">Player</strong>
+      <span id="hud-level" class="badge">Lv.1</span>
+    </div>
+    <div class="bar-row"><div class="bar"><div id="hp-fill" class="fill hp"></div></div><span id="hp-text">100/100</span></div>
+    <div class="bar-row"><div class="bar"><div id="mp-fill" class="fill mp"></div></div><span id="mp-text">50/50</span></div>
+    <div class="bar-row"><div class="bar"><div id="xp-fill" class="fill xp"></div></div><span id="xp-text">0/100 XP</span></div>
+  </div>
+
+  <!-- Top-Right Minimap & Zone Info -->
+  <div class="hud-panel minimap-frame">
+    <div class="mm-head">
+      <span id="zone-name">Zone 1</span>
+      <span id="conn-mode" class="badge">Local</span>
+    </div>
+    <canvas id="minimap" width="144" height="96"></canvas>
+    <button id="inv-toggle" type="button" class="btn-inv">Inventory (I)</button>
+  </div>
+
+  <!-- Right Inventory Drawer -->
+  <div id="inv-drawer" class="hud-panel inv-drawer hidden">
+    <div class="drawer-title">Inventory</div>
+    <div id="inv-list" class="inv-list"></div>
+  </div>
+
+  <!-- NPC Dialogue Box -->
+  <div id="dialogue-box" class="hud-panel dialogue-box hidden">
+    <strong id="dialogue-name">NPC</strong>
+    <p id="dialogue-text"></p>
+    <button id="dialogue-close" type="button">Close</button>
+  </div>
+
+  <!-- Bottom-Left Chat -->
+  <div class="hud-panel chat-frame">
+    <div id="chat-log" class="chat-log"></div>
+    <form id="chat-form" class="chat-form">
+      <input id="chat-input" type="text" maxlength="200" placeholder="Chat..." />
+      <button type="submit">Send</button>
+    </form>
+  </div>
+
+  <!-- Bottom-Center Skill Hotbar -->
+  <div id="hotbar" class="hud-panel hotbar"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
