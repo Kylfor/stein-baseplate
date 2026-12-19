@@ -4,6 +4,15 @@ import { createBaseplateCanvas } from './canvas.js';
 const loginOverlay = document.getElementById('login-overlay');
 const loginForm = document.getElementById('login-form');
 const nameInput = document.getElementById('login-name');
+const passwordInput = document.getElementById('login-password');
+const tabLogin = document.getElementById('tab-login');
+const tabRegister = document.getElementById('tab-register');
+const authError = document.getElementById('auth-error');
+const authSubmit = document.getElementById('auth-submit');
+
+let authMode = 'login'; // 'login' | 'register'
+const USERNAME_RE = /^[a-zA-Z0-9_]{3,18}$/;
+const PASSWORD_RE = /^(?=.*[A-Za-z])(?=.*\d).{8,64}$/;
 
 const hudName = document.getElementById('hud-name');
 const hudLevel = document.getElementById('hud-level');
@@ -97,12 +106,42 @@ function renderHud(player, zone) {
   }
 }
 
+function showAuthError(msg) {
+  if (!msg) {
+    authError.classList.add('hidden');
+    authError.textContent = '';
+  } else {
+    authError.textContent = msg;
+    authError.classList.remove('hidden');
+  }
+}
+
+function setAuthMode(mode) {
+  authMode = mode;
+  tabLogin.classList.toggle('active', mode === 'login');
+  tabRegister.classList.toggle('active', mode === 'register');
+  passwordInput.setAttribute('autocomplete', mode === 'login' ? 'current-password' : 'new-password');
+  authSubmit.textContent = mode === 'login' ? 'Log In' : 'Create Account';
+  showAuthError('');
+}
+
+tabLogin.addEventListener('click', () => setAuthMode('login'));
+tabRegister.addEventListener('click', () => setAuthMode('register'));
+
 function handleMsg(msg) {
   if (msg.type === 'welcome') {
+    authSubmit.disabled = false;
+    authSubmit.textContent = authMode === 'login' ? 'Log In' : 'Create Account';
+    loginOverlay.classList.add('hidden');
     catalog = msg.catalog;
     renderHud(msg.player, msg.zone);
     worldCanvas?.sync(msg);
     addLog(`Connected to ${msg.zone.name}.`);
+  } else if (msg.type === 'auth_error') {
+    authSubmit.disabled = false;
+    authSubmit.textContent = authMode === 'login' ? 'Log In' : 'Create Account';
+    loginOverlay.classList.remove('hidden');
+    showAuthError(msg.error);
   } else if (msg.type === 'sync' || msg.type === 'zone_update') {
     renderHud(msg.player, msg.zone);
     worldCanvas?.sync(msg);
@@ -132,22 +171,30 @@ function startLocal(name) {
   engine.start();
 }
 
-function connect(name, wsUrl) {
-  if (!wsUrl) return startLocal(name);
+function connect(username, password, mode, wsUrl) {
+  if (!wsUrl) return startLocal(username);
   connModeEl.textContent = 'Connecting…';
+  authSubmit.disabled = true;
+  authSubmit.textContent = 'Connecting…';
   let settled = false;
   let ws;
-  try { ws = new WebSocket(wsUrl); } catch { return startLocal(name); }
+  try { ws = new WebSocket(wsUrl); } catch { return startLocal(username); }
 
   const wakeNote = setTimeout(() => {
     if (!settled) {
       connModeEl.textContent = 'Waking Server…';
-      addLog('Waking multiplayer server (Render free tier may take ~15s)…');
+      authSubmit.textContent = 'Waking Server…';
     }
   }, 2500);
 
   const timer = setTimeout(() => {
-    if (!settled) { settled = true; try { ws.close(); } catch {} startLocal(name); }
+    if (!settled) {
+      settled = true;
+      try { ws.close(); } catch {}
+      authSubmit.disabled = false;
+      authSubmit.textContent = mode === 'login' ? 'Log In' : 'Create Account';
+      showAuthError('Server timed out. Please try again in a moment.');
+    }
   }, 20000);
 
   ws.addEventListener('open', () => {
@@ -155,7 +202,7 @@ function connect(name, wsUrl) {
     clearTimeout(wakeNote);
     clearTimeout(timer);
     connModeEl.textContent = 'Live Server';
-    ws.send(JSON.stringify({ type: 'join', name }));
+    ws.send(JSON.stringify({ type: mode, username, password }));
     transport = {
       movePos: (x, y, facing) => ws.send(JSON.stringify({ type: 'move_pos', x, y, facing })),
       useSkill: (skillId, targetX, targetY) => ws.send(JSON.stringify({ type: 'use_skill', skillId, targetX, targetY })),
@@ -198,7 +245,14 @@ chatForm.addEventListener('submit', (e) => {
 
 loginForm.addEventListener('submit', (e) => {
   e.preventDefault();
-  const name = nameInput.value.trim() || 'Player';
-  loginOverlay.classList.add('hidden');
-  connect(name, DEFAULT_WS_URL);
+  const username = nameInput.value.trim();
+  const password = passwordInput.value;
+  if (!USERNAME_RE.test(username)) {
+    return showAuthError('Username must be 3–18 characters (letters, numbers, underscores only).');
+  }
+  if (!PASSWORD_RE.test(password)) {
+    return showAuthError('Password must be 8–64 characters and include at least 1 letter and 1 number.');
+  }
+  showAuthError('');
+  connect(username, password, authMode, DEFAULT_WS_URL);
 });

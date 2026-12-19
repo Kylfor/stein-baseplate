@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { ZONES, SKILLS, ITEMS, ZONE_W, ZONE_H } from './world.js';
+import { validateCredentials, hashPassword, verifyPassword, loadAccounts, saveAccounts } from './auth.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.resolve(__dirname, '..', 'public');
@@ -16,7 +17,8 @@ const MIME = {
   '.json': 'application/json; charset=utf-8'
 };
 
-const players = new Map(); // id -> player
+// accounts: { [lowerId]: { passwordHash, player } }
+const accounts = loadAccounts();
 const clients = new Map(); // ws -> playerId
 
 // Live enemy state per zone
@@ -54,10 +56,14 @@ function createPlayer(name) {
   };
 }
 
+function getPlayer(pid) {
+  return accounts[pid]?.player || null;
+}
+
 function getZonePlayers(zoneId) {
   const list = [];
   for (const [, pid] of clients.entries()) {
-    const p = players.get(pid);
+    const p = getPlayer(pid);
     if (p && p.zone === zoneId) {
       list.push({ id: p.id, name: p.name, x: p.x, y: p.y, facing: p.facing, level: p.level, hp: p.hp, maxHp: p.maxHp });
     }
@@ -98,13 +104,34 @@ function send(ws, msg) {
 
 function broadcastZone(zoneId, msg, excludeWs = null) {
   for (const [ws, pid] of clients.entries()) {
-    const p = players.get(pid);
+    const p = getPlayer(pid);
     if (p && p.zone === zoneId && ws !== excludeWs) send(ws, msg);
   }
 }
 
 function broadcastAll(msg) {
   for (const [ws] of clients.entries()) send(ws, msg);
+}
+
+function completeAuth(ws, player) {
+  // Disconnect any previous active session for this account
+  for (const [otherWs, otherPid] of clients.entries()) {
+    if (otherPid === player.id && otherWs !== ws) {
+      send(otherWs, { type: 'auth_error', error: 'Logged in from another location.' });
+      otherWs.close();
+      clients.delete(otherWs);
+    }
+  }
+
+  clients.set(ws, player.id);
+  send(ws, {
+    type: 'welcome',
+    player,
+    zone: getZonePayload(player.zone),
+    catalog: { mapSize: { width: ZONE_W, height: ZONE_H }, skills: SKILLS, items: ITEMS }
+  });
+  broadcastZone(player.zone, { type: 'zone_update', zone: getZonePayload(player.zone) }, ws);
+  broadcastZone(player.zone, { type: 'log', text: `${player.name} entered ${ZONES[player.zone].name}.` }, ws);
 }
 
 const server = http.createServer((req, res) => {
@@ -136,27 +163,33 @@ wss.on('connection', (ws) => {
     let msg;
     try { msg = JSON.parse(raw.toString()); } catch { return; }
 
-    if (msg.type === 'join') {
-      const cleanName = String(msg.name || 'Player').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 18) || 'Player';
-      const id = cleanName.toLowerCase();
-      if (!players.has(id)) players.set(id, createPlayer(cleanName));
-      const player = players.get(id);
-      clients.set(ws, id);
+    if (msg.type === 'register') {
+      const v = validateCredentials(msg.username, msg.password);
+      if (!v.ok) return send(ws, { type: 'auth_error', error: v.error });
+      const id = v.username.toLowerCase();
+      if (accounts[id]) {
+        return send(ws, { type: 'auth_error', error: 'That username is already taken.' });
+      }
+      const player = createPlayer(v.username);
+      accounts[id] = { passwordHash: hashPassword(v.password), player };
+      saveAccounts(accounts);
+      return completeAuth(ws, player);
+    }
 
-      send(ws, {
-        type: 'welcome',
-        player,
-        zone: getZonePayload(player.zone),
-        catalog: { mapSize: { width: ZONE_W, height: ZONE_H }, skills: SKILLS, items: ITEMS }
-      });
-      broadcastZone(player.zone, { type: 'zone_update', zone: getZonePayload(player.zone) }, ws);
-      broadcastZone(player.zone, { type: 'log', text: `${player.name} entered ${ZONES[player.zone].name}.` }, ws);
-      return;
+    if (msg.type === 'login') {
+      const v = validateCredentials(msg.username, msg.password);
+      if (!v.ok) return send(ws, { type: 'auth_error', error: v.error });
+      const id = v.username.toLowerCase();
+      const acct = accounts[id];
+      if (!acct || !verifyPassword(v.password, acct.passwordHash)) {
+        return send(ws, { type: 'auth_error', error: 'Invalid username or password.' });
+      }
+      return completeAuth(ws, acct.player);
     }
 
     const pid = clients.get(ws);
     if (!pid) return;
-    const player = players.get(pid);
+    const player = getPlayer(pid);
     if (!player) return;
 
     if (msg.type === 'move_pos') {
@@ -173,6 +206,7 @@ wss.on('connection', (ws) => {
         player.zone = portal.target;
         player.x = portal.spawnX;
         player.y = portal.spawnY;
+        saveAccounts(accounts);
         broadcastZone(oldZone, { type: 'zone_update', zone: getZonePayload(oldZone) }, ws);
         broadcastZone(player.zone, { type: 'zone_update', zone: getZonePayload(player.zone) }, ws);
         send(ws, { type: 'sync', player, zone: getZonePayload(player.zone) });
@@ -188,6 +222,7 @@ wss.on('connection', (ws) => {
 
       if (skill.heal) {
         player.hp = Math.min(player.maxHp, player.hp + skill.heal);
+        saveAccounts(accounts);
         broadcastZone(player.zone, { type: 'skill_fx', fromX: player.x, fromY: player.y, toX: player.x, toY: player.y, color: skill.color, label: `+${skill.heal}` });
         send(ws, { type: 'sync', player });
         return;
@@ -217,6 +252,7 @@ wss.on('connection', (ws) => {
         player.xp += target.xp;
         player.level = getLevel(player.xp);
         player.maxHp = 100 + (player.level - 1) * 20;
+        saveAccounts(accounts);
         send(ws, { type: 'log', text: `Defeated ${target.name} (+${target.xp} XP).` });
       }
       send(ws, { type: 'sync', player, zone: getZonePayload(player.zone) });
@@ -225,6 +261,7 @@ wss.on('connection', (ws) => {
       const pk = ZONES[player.zone].pickups.find((p) => p.id === msg.itemId);
       if (pk && !player.inventory.includes(pk.id)) {
         player.inventory.push(pk.id);
+        saveAccounts(accounts);
         send(ws, { type: 'log', text: `Picked up ${ITEMS[pk.id].name}.` });
         send(ws, { type: 'sync', player });
       }
@@ -235,6 +272,7 @@ wss.on('connection', (ws) => {
       player.inventory.splice(idx, 1);
       if (item.heal) player.hp = Math.min(player.maxHp, player.hp + item.heal);
       if (item.mpRestore) player.mp = Math.min(player.maxMp, player.mp + item.mpRestore);
+      saveAccounts(accounts);
       send(ws, { type: 'log', text: `Used ${item.name}.` });
       send(ws, { type: 'sync', player });
     } else if (msg.type === 'chat') {
@@ -247,8 +285,11 @@ wss.on('connection', (ws) => {
     const pid = clients.get(ws);
     clients.delete(ws);
     if (pid) {
-      const p = players.get(pid);
-      if (p) broadcastZone(p.zone, { type: 'zone_update', zone: getZonePayload(p.zone) });
+      const p = getPlayer(pid);
+      if (p) {
+        saveAccounts(accounts);
+        broadcastZone(p.zone, { type: 'zone_update', zone: getZonePayload(p.zone) });
+      }
     }
   });
 });
@@ -256,7 +297,7 @@ wss.on('connection', (ws) => {
 // Passive MP regen & enemy roaming
 setInterval(() => {
   for (const [ws, pid] of clients.entries()) {
-    const p = players.get(pid);
+    const p = getPlayer(pid);
     if (p && p.mp < p.maxMp) {
       p.mp = Math.min(p.maxMp, p.mp + 2);
       send(ws, { type: 'sync', player: p });

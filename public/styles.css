@@ -43,7 +43,36 @@ html, body {
 .login-card p { margin: 0; color: #9ca3af; font-size: 0.85rem; }
 .login-card label { display: flex; flex-direction: column; gap: 4px; font-size: 0.8rem; color: #d1d5db; }
 .login-card input { padding: 8px 10px; background: #0d1016; border: 1px solid #374151; border-radius: 5px; color: #f9fafb; }
-.login-card button { padding: 10px; background: #3b82f6; color: #fff; border: none; border-radius: 5px; font-weight: 600; cursor: pointer; }
+.login-card button[type="submit"] { padding: 10px; background: #3b82f6; color: #fff; border: none; border-radius: 5px; font-weight: 600; cursor: pointer; }
+.login-card button[type="submit"]:disabled { opacity: 0.6; cursor: wait; }
+
+.auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.auth-tab {
+  padding: 7px;
+  background: #0d1016;
+  color: #9ca3af;
+  border: 1px solid #374151;
+  border-radius: 5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.auth-tab.active {
+  background: #1e293b;
+  color: #93c5fd;
+  border-color: #3b82f6;
+}
+.auth-error {
+  padding: 8px 10px;
+  background: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  border-radius: 5px;
+  color: #fca5a5;
+  font-size: 0.8rem;
+}
 
 .hud-panel {
   position: fixed;

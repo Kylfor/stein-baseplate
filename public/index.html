@@ -4,18 +4,26 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>2D MMORPG Baseplate</title>
-  <link rel="stylesheet" href="./styles.css?v=3" />
+  <link rel="stylesheet" href="./styles.css?v=4" />
 </head>
 <body>
   <div id="login-overlay" class="overlay">
     <form id="login-form" class="login-card" onsubmit="return false;">
       <h1>2D MMORPG Baseplate</h1>
-      <p>Theme-agnostic stein.world-style starter: 2D camera-follow canvas, portals, NPCs, combat, inventory, and WebSocket sync.</p>
+      <div class="auth-tabs" role="tablist">
+        <button id="tab-login" type="button" class="auth-tab active">Log In</button>
+        <button id="tab-register" type="button" class="auth-tab">Create Account</button>
+      </div>
       <label>
-        <span>Player Name</span>
-        <input id="login-name" type="text" maxlength="18" placeholder="Player" required />
+        <span>Username (3–18 chars: letters, numbers, _)</span>
+        <input id="login-name" type="text" minlength="3" maxlength="18" pattern="[A-Za-z0-9_]{3,18}" autocomplete="username" placeholder="Player_01" required />
       </label>
-      <button type="submit">Enter World</button>
+      <label>
+        <span>Password (8+ chars, 1 letter &amp; 1 number)</span>
+        <input id="login-password" type="password" minlength="8" maxlength="64" autocomplete="current-password" placeholder="••••••••" required />
+      </label>
+      <div id="auth-error" class="auth-error hidden" role="alert"></div>
+      <button id="auth-submit" type="submit">Log In</button>
     </form>
   </div>
 
@@ -67,6 +75,6 @@
   <!-- Bottom-Center Skill Hotbar -->
   <div id="hotbar" class="hud-panel hotbar"></div>
 
-  <script type="module" src="./js/app.js?v=3"></script>
+  <script type="module" src="./js/app.js?v=4"></script>
 </body>
 </html>
