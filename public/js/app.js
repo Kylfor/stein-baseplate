@@ -28,6 +28,14 @@ const dialogueName = document.getElementById('dialogue-name');
 const dialogueText = document.getElementById('dialogue-text');
 const dialogueClose = document.getElementById('dialogue-close');
 
+const DEFAULT_WS_URL =
+  new URLSearchParams(window.location.search).get('server') ||
+  (location.hostname === 'localhost' || location.hostname === '127.0.0.1'
+    ? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`
+    : 'wss://stein-baseplate.onrender.com');
+
+serverInput.value = DEFAULT_WS_URL;
+
 let transport = null;
 let catalog = null;
 let worldCanvas = null;
@@ -134,12 +142,20 @@ function connect(name, wsUrl) {
   let ws;
   try { ws = new WebSocket(wsUrl); } catch { return startLocal(name); }
 
+  const wakeNote = setTimeout(() => {
+    if (!settled) {
+      connModeEl.textContent = 'Waking Server…';
+      addLog('Waking multiplayer server (Render free tier may take ~15s)…');
+    }
+  }, 2500);
+
   const timer = setTimeout(() => {
     if (!settled) { settled = true; try { ws.close(); } catch {} startLocal(name); }
-  }, 1800);
+  }, 20000);
 
   ws.addEventListener('open', () => {
     settled = true;
+    clearTimeout(wakeNote);
     clearTimeout(timer);
     connModeEl.textContent = 'Live Server';
     ws.send(JSON.stringify({ type: 'join', name }));
